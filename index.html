@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>75 Hard Tracker</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f7f5f8;--card:#fff;--tx:#1d1b22;--mu:#6d6878;--bl:#2f6fed;--pk:#e0679a;--ok:#2e9e6a;--bd:#e4e0ea;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15131a;--card:#201d28;--tx:#f1eef6;--mu:#a49eb3;--bl:#6d9bff;--pk:#f08ab4;--ok:#4cc58c;--bd:#322e3d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15131a;--card:#201d28;--tx:#f1eef6;--mu:#a49eb3;--bl:#6d9bff;--pk:#f08ab4;--ok:#4cc58c;--bd:#322e3d;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 14px 90px}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:0 0 8px}small,.mu{color:var(--mu)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:12px 0}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.big{font-size:34px;font-weight:700;color:var(--pk)}
+.bar{height:10px;background:var(--bd);border-radius:6px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--bl);transition:width .3s}
+button,input,textarea{font:inherit;color:var(--tx)}
+button{background:var(--bl);color:#fff;border:0;border-radius:10px;padding:9px 14px;cursor:pointer}
+button.g{background:transparent;color:var(--bl);border:1px solid var(--bd)}
+input,textarea{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:8px;width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1 1 70px}
+.task{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd);cursor:pointer}
+.task:last-child{border:0}.task input{width:22px;height:22px;flex:none;accent-color:var(--ok)}
+.task.on span{text-decoration:line-through;color:var(--mu)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{flex:1;background:none;color:var(--mu);border-radius:0;padding:14px 4px;font-size:14px}nav button.a{color:var(--pk);font-weight:700}
+.quote{border-left:4px solid var(--pk);padding-left:12px;font-style:italic}
+.grid{display:grid;grid-template-columns:repeat(15,1fr);gap:4px}.grid b{aspect-ratio:1;border-radius:5px;background:var(--bd);font-size:9px;display:flex;align-items:center;justify-content:center;color:var(--mu)}
+.grid b.d{background:var(--ok);color:#fff}.grid b.t{outline:2px solid var(--pk)}
+.day{padding:8px 0;border-bottom:1px solid var(--bd)}.day.now{background:color-mix(in srgb,var(--pk) 14%,transparent);border-radius:8px;padding:8px}
+.tag{display:inline-block;background:var(--bd);border-radius:20px;padding:2px 10px;font-size:13px;margin:2px 4px 2px 0}
+.ft{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd);font-size:14px}
+#toast{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:12px;right:12px;max-width:600px;margin:auto;background:var(--bl);color:#fff;padding:12px 14px;border-radius:12px;z-index:9;display:none}
+.w{overflow-x:auto}
+.trk{position:relative;height:44px;margin:12px 0 16px}.trk .line{position:absolute;left:0;right:0;top:20px;height:6px;background:var(--bd);border-radius:4px}.trk .line i{display:block;height:100%;background:var(--ok);border-radius:4px;transition:width .4s}.trk .me,.trk .fl{position:absolute;top:2px;font-size:26px;line-height:1}.trk .me{transition:left .4s}.trk .fl{right:0}
+@media (max-width:420px){.grid{grid-template-columns:repeat(10,1fr)}.grid b{font-size:11px}}
+</style></head><body>
+<div id="toast"></div>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const key=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const DEF={start:'2027-01-01',why:'I am doing this to prove to myself that I can follow through, even when it is hard.',goal:{cal:2000,p:150,c:200,f:60},water:128,remind:60,days:{}};
+let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem('h75')||'{}'))}catch(e){S=Object.assign({},DEF)}
+const save=()=>{try{localStorage.setItem('h75',JSON.stringify(S))}catch(e){}};
+const TASKS=[['w1','Workout 1 (45 min), straight after work'],['w2','Workout 2 (45 min), must be outdoors'],['diet','Followed my meal plan, no cheats, no alcohol'],['h2o','Drank 1 gallon of water (128 oz)'],['read','Read 10 pages of a non-fiction book'],['pic','Took my progress photo']];
+const PLAN={1:['Lower body',['Legs','Calves','Glutes']],2:['Cardio',['Stairmaster','Jog','Run']],3:['Upper body',['Arms','Back','Chest']],4:['Cardio',['Row','Bike','Stairmaster']],5:['All and any body workout',['Full body','Your choice']],6:['Plan an activity',['Bike','Hike','Class']],0:['Yoga / stretching',['Recovery day, still counts']]};
+const RULES=['Pack your gym bag the night before','Go from work straight to the gym','Book next to your bed','Lower or higher intensity is fine, but never skip'];
+const QUOTES=['You are not tired, you are just bored of the easy way out. Do it anyway.','Discipline is choosing what you want most over what you want right now.','Future you is watching what you do today.','Motivation gets you started. Showing up gets you finished.','One missed day means starting over. That is the whole point.','The workout you skip is the one you needed most.','Hard days build the person who finishes day 75.','Nobody is coming to do it for you, and that is your power.'];
+const MEALS=[['Greek yogurt bowl with berries and honey','Sweet tooth',220,20,28,4],['Frozen banana protein "ice cream"','Ice cream',230,24,32,2],['Baked sweet potato fries','Fries',180,3,36,4],['Chicken burrito bowl','Takeout',520,45,55,12],['Turkey and veggie egg muffins (3)','Breakfast',210,21,4,12],['Salmon, rice and broccoli','Dinner',540,38,48,20],['PB and dark chocolate rice cakes','Chocolate',190,6,22,9],['Cauliflower crust chicken pizza','Pizza',380,30,28,16]];
+const GUIDE=`<details class="card" style="border-color:var(--pk)" ${S.g===false?'':'open'} ontoggle="S.g=this.open;save()"><summary><b>How to use this app</b></summary><div style="margin-top:8px"><p><b>What it is:</b> a daily tracker for the 75 Hard challenge. It combines a workout planner, a macro counter with healthy meal ideas, water reminders, and daily motivation. Everything is saved in this browser, so use the same device each day.</p><p><b>Getting started:</b></p><ol><li>Open <b>Progress</b> and set your start date and your own &ldquo;my why&rdquo; message.</li><li>Open <b>Meals</b> and set your daily calorie and macro targets.</li><li>Each day, check off tasks on <b>Today</b>. All tasks must be done to complete the day.</li></ol><p><b>Tabs:</b></p><ul><li><b>Today:</b> the checklist, water tracker, streak, and a motivation quote. Water counts toward its task automatically at 128 oz. Tap <i>Allow alerts</i> for reminder notifications (they only work while the page is open).</li><li><b>Workouts:</b> the weekly plan, with today highlighted, plus a notes box to log exercises and weights.</li><li><b>Meals:</b> add foods by hand or tap a healthy craving swap, and watch your calories and macros fill up.</li><li><b>Progress:</b> the 75-day grid, settings, and a restart button.</li></ul><p><b>The rule (flexible version):</b> you need 75 completed days. If you miss a day, you’re one day further from your goal: a day is added to the end, and the app shows your new finish line and reminds you. Meal macros are estimates, so check your own labels. Tap the arrow next to &ldquo;How to use this app&rdquo; to hide this guide.</p></div></details>`;
+let tab='today',lastRem=Date.now();
+const day=(k)=>(S.days[k=k||key()]=S.days[k]||{t:{},water:0,food:[],notes:'',done:false});
+const cal=()=>Math.floor((new Date(key())-new Date(S.start))/864e5)+1;
+const dk=i=>{const d=new Date(S.start+'T00:00');d.setDate(d.getDate()+i);return d};
+const nDone=()=>Object.keys(S.days).filter(k=>isDone(k)).length;
+const missed=()=>{let m=0;for(let i=0;i<cal()-1;i++)if(!isDone(key(dk(i))))m++;return m};
+const finish=()=>dk(74+missed()).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+const num=()=>{if(cal()<1)return cal();const n=nDone();return isDone(key())?n:n+1};
+const isDone=k=>{const d=S.days[k];return d&&TASKS.every(t=>d.t[t[0]])};
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',6000);
+ try{if('Notification' in window&&Notification.permission==='granted')new Notification('75 Hard',{body:m})}catch(e){}}
+function streak(){let n=0,d=new Date();if(!isDone(key(d)))d.setDate(d.getDate()-1);while(isDone(key(d))){n++;d.setDate(d.getDate()-1)}return n}
+function today(){const k=key(),d=day(k),n=num(),h2=d.water;d.t.h2o=h2>=S.water;
+ const done=TASKS.filter(t=>d.t[t[0]]).length,q=QUOTES[(Math.max(n,0)+new Date().getDate())%QUOTES.length];
+ const head=n<1?`<div class="big">${1-n} days to go</div><small>Starts ${S.start}</small>`:nDone()>=75?`<div class="big">Finished!</div>`:`<div class="big">Day ${n} <small>of 75</small></div><small>Streak: ${streak()} day(s) · Finish line: ${finish()}</small>`;
+ return GUIDE+`<div class="card"><div class="hd"><div>${head}</div><div style="text-align:right"><b>${done}/${TASKS.length}</b><br><small>tasks today</small></div></div><div class="bar"><i style="width:${done/TASKS.length*100}%"></i></div>${done==TASKS.length?'<b style="color:var(--ok)">Day complete. Great work!</b>':'<small>Finish every task to complete today. A missed day adds one day to the end.</small>'}</div>
+ ${missed()>0?`<div class="card" style="border-color:var(--pk)"><b>You’ve missed ${missed()} day${missed()>1?'s':''}.</b><br>If you miss a day, you’re one day further from your goal. Your new finish line is ${finish()}. Get back on track today!</div>`:''}<div class="card quote">${esc(q)}<br><small style="font-style:normal">My why: ${esc(S.why)}</small></div>
+ <div class="card"><h2>Today's checklist</h2>${TASKS.map(t=>`<label class="task ${d.t[t[0]]?'on':''}"><input type="checkbox" ${d.t[t[0]]?'checked':''} ${t[0]=='h2o'?'disabled':''} onchange="tk('${t[0]}',this.checked)"><span>${t[1]}</span></label>`).join('')}<small>Today's workout: <b>${PLAN[new Date().getDay()][0]}</b></small></div>
+ <div class="card"><div class="hd"><h2>Water</h2><b>${h2} / ${S.water} oz</b></div><div class="bar"><i style="width:${Math.min(100,h2/S.water*100)}%"></i></div>
+ <div class="row"><button onclick="wt(8)">+8 oz</button><button onclick="wt(16)">+16 oz</button><button onclick="wt(24)">+24 oz</button><button class="g" onclick="wt(-8)">-8 oz</button></div>
+ <div class="row" style="margin-top:10px"><small style="flex:2 1 150px">Remind me every</small><input type="number" min="15" max="240" step="15" value="${S.remind}" onchange="S.remind=+this.value||60;save()"><small>min</small><button class="g" onclick="notif()">Allow alerts</button></div></div>`}
+function workouts(){const t=new Date().getDay();return `<div class="card"><h2>Weekly plan</h2><small>45 minutes, directly after work. Listen to your body.</small>${[1,2,3,4,5,6,0].map(i=>`<div class="day ${i==t?'now':''}"><b>${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][i]}</b>${i==t?' (today)':''}<br>${PLAN[i][0]}<div>${PLAN[i][1].map(x=>`<span class="tag">${x}</span>`).join('')}</div></div>`).join('')}</div>
+ <div class="card"><h2>Guidelines to follow</h2>${RULES.map(r=>`<div class="ft"><span>★ ${r}</span></div>`).join('')}</div>
+ <div class="card"><h2>Today's workout notes</h2><textarea rows="4" placeholder="Exercises, weights, how it felt..." onchange="day().notes=this.value;save()">${esc(day().notes)}</textarea></div>`}
+function meals(){const d=day(),T=d.food.reduce((a,f)=>({cal:a.cal+f[1],p:a.p+f[2],c:a.c+f[3],f:a.f+f[4]}),{cal:0,p:0,c:0,f:0}),G=S.goal;
+ const m=(l,v,g,u)=>`<div><small>${l}</small><div class="bar"><i style="width:${Math.min(100,v/g*100)}%"></i></div><b>${v}</b><small> / ${g}${u}</small></div>`;
+ return `<div class="card"><h2>Macros today</h2><div class="row">${m('Calories',T.cal,G.cal,'')}${m('Protein',T.p,G.p,'g')}${m('Carbs',T.c,G.c,'g')}${m('Fat',T.f,G.f,'g')}</div></div>
+ <div class="card"><h2>Log food</h2><input id="fn" placeholder="Food name"><div class="row" style="margin-top:8px"><input id="fc" type="number" placeholder="Cal"><input id="fp" type="number" placeholder="Protein g"><input id="fcb" type="number" placeholder="Carbs g"><input id="ff" type="number" placeholder="Fat g"></div><button style="margin-top:8px" onclick="addF()">Add</button>
+ ${d.food.map((f,i)=>`<div class="ft"><span>${esc(f[0])}<br><small>${f[1]} cal, P${f[2]} C${f[3]} F${f[4]}</small></span><button class="g" onclick="rmF(${i})">Remove</button></div>`).join('')}</div>
+ <div class="card"><h2>Healthy meal and craving ideas</h2><small>Macros are estimates. Check your own labels.</small>${MEALS.map((x,i)=>`<div class="ft"><span><b>${x[0]}</b><br><small>Craving: ${x[1]} · ${x[2]} cal, P${x[3]} C${x[4]} F${x[5]}</small></span><button class="g" onclick="addM(${i})">Add</button></div>`).join('')}</div>
+ <div class="card"><h2>My daily targets</h2><div class="row">${[['cal','Cal'],['p','Protein'],['c','Carbs'],['f','Fat']].map(a=>`<div><small>${a[1]}</small><input type="number" value="${G[a[0]]}" onchange="S.goal.${a[0]}=+this.value||1;save()"></div>`).join('')}</div></div>`}
+function progress(){const n=num();let c='';const nd=nDone();for(let i=1;i<=75;i++){c+=`<b class="${i<=nd?'d':''} ${i==n?'t':''}">${i}</b>`}
+ const total=Math.min(75,nd);
+ return `<div class="card"><h2>${total} / 75 days complete</h2><small>Missed days: ${missed()} · Finish line: ${finish()}</small><div class="trk"><div class="line"><i style="width:calc((100% - 30px)*${total/75} + 15px)"></i></div><span class="me" style="left:calc((100% - 30px)*${total/75})">💪</span><span class="fl">🏁</span></div><div class="grid">${c}</div></div>
+ <div class="card"><h2>Settings</h2><small>Start date</small><input type="date" value="${S.start}" onchange="S.start=this.value;save();render()"><small>My why (shown every day)</small><textarea rows="3" onchange="S.why=this.value;save()">${esc(S.why)}</textarea>
+ <button class="g" style="margin-top:10px" onclick="if(confirm('Restart the challenge and erase all data?')){S=Object.assign({},DEF,{days:{}});save();render()}">Restart challenge</button></div>
+ <div class="card"><h2>The 75 Hard rules</h2><small>Two 45 min workouts (one outdoors), follow a diet with no cheats or alcohol, drink 1 gallon of water, read 10 pages, and take a progress photo, every day for 75 days. In this flexible version, a missed day isn’t a restart: it adds one day to the end, so you can recover and still finish all 75.</small></div>`}
+function render(){const v={today,workouts,meals,progress}[tab]();$('#app').innerHTML=`<div class="hd"><h1>75 Hard <span style="color:var(--pk)">2027</span></h1><small>${new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</small></div>`+v;
+ $('#nav').innerHTML=[['today','Today'],['workouts','Workouts'],['meals','Meals'],['progress','Progress']].map(t=>`<button class="${tab==t[0]?'a':''}" onclick="tab='${t[0]}';render()">${t[1]}</button>`).join('')}
+function tk(k,v){day().t[k]=v;save();render()}
+function wt(n){const d=day();d.water=Math.max(0,d.water+n);lastRem=Date.now();save();render()}
+function addF(){const n=$('#fn').value.trim();if(!n)return;const g=id=>+$(id).value||0;day().food.push([n,g('#fc'),g('#fp'),g('#fcb'),g('#ff')]);save();render()}
+function addM(i){const x=MEALS[i];day().food.push([x[0],x[2],x[3],x[4],x[5]]);save();render()}
+function rmF(i){day().food.splice(i,1);save();render()}
+function notif(){try{Notification.requestPermission().then(p=>toast(p=='granted'?'Alerts on. Stay hydrated!':'Alerts blocked, in-app reminders still work.'))}catch(e){toast('In-app reminders are on while this page is open.')}}
+setInterval(()=>{const h=new Date().getHours(),d=day();if(h>=7&&h<22&&d.water<S.water&&Date.now()-lastRem>S.remind*6e4){lastRem=Date.now();toast('Water time! You are at '+d.water+' of '+S.water+' oz.')}},30000);
+render();
+{const m=missed();if(m>(S.sm||0)&&cal()>1)setTimeout(()=>toast('You missed a day. You’re one day further from your goal. Your new finish line is '+finish()+'. Get back on track today!'),500);if(m!==S.sm){S.sm=m;save()}}
+</script></body></html>
